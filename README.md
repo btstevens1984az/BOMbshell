@@ -119,6 +119,39 @@ Invoke-BombshellInventory -CertificatePath 'D:\certs','C:\inetpub'
 
 Open the HTML report from the folder printed at the end of the run.
 
+## Local IIS Hi site
+
+Use this lab on Windows 11 Pro, including 26H2, or on Windows Server when you want a local IIS site for the inventory. Run Windows PowerShell as Administrator from the extracted repository folder.
+
+The function in [`Testing/Install-BombshellIisLab.ps1`](Testing/Install-BombshellIisLab.ps1) installs the IIS features and services, creates the site **BOMbshell Hi**, writes a page that says `hi`, and adds a certificate to the local computer store `LocalMachine\My`. It also trusts that certificate in `LocalMachine\Root` and maps `hi.local` to `127.0.0.1`.
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\Testing\Install-BombshellIisLab.ps1
+```
+
+Or load the function and call it:
+
+```powershell
+. .\Testing\Install-BombshellIisLab.ps1
+Install-BombshellIisLab
+```
+
+On Windows 11 the function enables the IIS optional features. On Windows Server it installs the `Web-Server` role. When it finishes, open `https://hi.local`. The page says **hi**.
+
+Then run the inventory and send the report to `C:\Temp\Bombshell`:
+
+```powershell
+Import-Module .\BOMbshell\BOMbshell.psd1 -Force
+Invoke-BombshellInventory -OutputRoot "C:\Temp\Bombshell"
+```
+
+The module creates `C:\Temp\Bombshell` if it does not exist and writes a new `ServerName-yyyyMMdd-HHmmss-OBOM` folder there. The Hi site is new to the inventory, so the report adds IIS assets and new findings for that site. One finding from that lab is the HTTPS binding on `hi.local`:
+
+![IIS HTTPS binding has no certificate for the BOMbshell Hi site](docs/media/iis-hi-https-finding.png)
+
+That row is a High IIS finding. It says the `BOMbshell Hi` binding `*:443:hi.local` has no certificate hash and is not using the central certificate store. Open the HTML report in the new OBOM folder to see the Hi site findings with the rest of the inventory.
+
 ## Install for the current user
 
 ```powershell
