@@ -1,0 +1,13 @@
+# Inventory output
+*-OBOM/
+*.cbom.json
+!samples/*.cbom.json
+
+# Local secrets and editor noise
+*.pfx
+*.p12
+*.key
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

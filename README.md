@@ -1,0 +1,195 @@
+# BOMbshell
+
+**A free CBOM inventory module for Windows server teams.**
+
+I built BOMbshell with the most intelligent AI available to me, as a Robinhood for IT enterprises. The point is the same one that changed consumer finance: a capable team should be able to take a serious idea, put it to work, and see the result without a specialist standing between them and their own systems. Server teams should be able to create that kind of working concept for themselves.
+
+I believe in free tools when the job is visibility. An operations team should be able to look into its own environment, or its own domain, at any time and see the cryptography that is actually in use. Waiting on a license, a portal, or a scheduled engagement is the wrong default for a question as basic as what a server is trusting. BOMbshell runs locally. It does not upload the inventory, and it does not ask you to create an account.
+
+This module collects a CBOM inventory for post-quantum cryptography planning. The repository is tagged `PDQ` and `Post Quantum Cryptography` so teams searching either term can find the same inventory.
+
+## What a CBOM is
+
+A CBOM is a **Cryptographic Bill of Materials**, also called a **Cryptography Bill of Materials**. It is a structured inventory of the cryptographic assets on a system:
+
+- **Algorithms** such as RSA, ECDSA, AES, and SHA-256, including key size and whether the algorithm is still considered sound
+- **Certificates**, including subject, issuer, validity dates, signature algorithm, and public key
+- **Protocols** such as TLS, SSH, SMB, and RDP, including the versions and cipher suites a host is willing to use
+- **Related key material**, such as public keys and the presence of private keys, without copying the private key itself
+
+That inventory is the starting point for **post-quantum cryptography** work. Many certificates and protocols still depend on RSA, elliptic-curve, or Diffie-Hellman keys. Those algorithms protect systems today, and they are also the algorithms a future quantum computer is expected to weaken. A CBOM tells a team which assets would need to move to post-quantum algorithms, which certificates are about to expire, and which legacy protocols are still enabled.
+
+BOMbshell collects that CBOM inventory on the local server and writes it as an operations BOM, an OBOM: a point-in-time picture of what is running now.
+
+## Repository tags
+
+`PDQ` · `Post Quantum Cryptography` · `CBOM` · `Cryptographic Bill of Materials` · `Cryptography Bill of Materials`
+
+## See it run
+
+These captures are from Windows Server 2022 Datacenter with IIS installed. The inventory ran in elevated Windows PowerShell 5.1 and wrote `C:\Temp\WINDOWS-RFG7K17-20261219-022337-OBOM`.
+
+![Finished BOMbshell inventory in Windows PowerShell](docs/media/screenshot-powershell-inventory.jpg)
+
+[Four-second clip of the finished PowerShell inventory](docs/media/clip1-inventory.mp4)
+
+![OBOM folder with the CBOM, report, findings, and summary](docs/media/screenshot-obom-folder.jpg)
+
+[Four-second clip of the OBOM folder](docs/media/clip2-obom-folder.mp4)
+
+![HTML report showing the IIS finding for the Default Web Site](docs/media/screenshot-html-report.jpg)
+
+[Four-second clip of the HTML report](docs/media/clip3-html-report.mp4)
+
+The same module is written for Windows Server 2016, Windows Server 2019, and Windows Server 2025. Those three releases were not available for a live run here. The collectors use Windows PowerShell 5.1 and read IIS from `applicationHost.config`, which is the same configuration file on all four releases. An elevated prompt is required to read that file.
+
+## What it collects
+
+| CBOM asset | Windows sources |
+| --- | --- |
+| Certificates | `LocalMachine` stores, optional `CurrentUser` and service stores, certificate files on disk |
+| Public keys | Subject public key, size, curve, and the public certificate |
+| Private keys | Presence, provider, exportable flag, and protection mechanism. Key material stays on the server. |
+| Algorithms | Signature, public-key, hash, cipher, and key-agreement algorithms observed in certificates, cipher suites, BitLocker, SMB, and SSH |
+| Protocols | TLS, cipher suites, SMB, RDP, SSH, IIS HTTPS and FTPS, and IKE when present |
+| IIS | IIS version, site bindings, host headers, HTTPS certificate thumbprints and stores, SNI and central certificate store flags, SSL requirements, and FTP SSL policy |
+| Related configuration | FIPS policy, .NET TLS switches, Kerberos encryption types, HTTP.sys bindings, WinRM listeners, TPM, BitLocker method and protector types, cryptographic providers |
+| Findings | Expired and soon-to-expire certificates, SHA-1 and MD5, RSA under 2048 bits, exportable private keys, legacy protocols, weak cipher suites, SMB1, IIS sites without HTTPS, HTTPS bindings with no certificate, and private key files |
+
+Each run writes a folder under `C:\Temp` named `ServerName-yyyyMMdd-HHmmss-OBOM`:
+
+- `ServerName-yyyyMMdd-HHmmss-OBOM.cbom.json` — the CBOM inventory
+- `ServerName-yyyyMMdd-HHmmss-OBOM.html` — a readable report
+- `ServerName-yyyyMMdd-HHmmss-OBOM-findings.csv`
+- `ServerName-yyyyMMdd-HHmmss-OBOM-summary.json`
+
+## Supported servers
+
+BOMbshell is written for these Microsoft server releases, including Server Core:
+
+- Windows Server 2016
+- Windows Server 2019
+- Windows Server 2022
+- Windows Server 2025
+
+The collectors use Windows PowerShell 5.1, which ships with those releases, and they also run on PowerShell 7. A 32-bit PowerShell session on a 64-bit server still reads the 64-bit IIS configuration.
+
+## Microsoft IIS
+
+On an IIS server the inventory is scoped to the web role as well as the rest of the host. BOMbshell reads `applicationHost.config` and records:
+
+- IIS version and the W3SVC service state
+- Every site binding, including HTTP, HTTPS, FTP, host header, and port
+- The certificate thumbprint and store on each HTTPS or FTPS binding
+- SNI, central certificate store, HTTP/2, OCSP stapling, QUIC, TLS 1.3, and legacy TLS binding flags
+- Whether the site requires SSL and 128-bit SSL
+- Central certificate store path, and the names of PKCS#12 files in that store, without opening them
+- FTP control-channel and data-channel SSL policy
+
+IIS terminates TLS through Schannel and HTTP.sys, so the same run also inventories those protocol settings and the certificate the binding points at. `applicationHost.config` is usually readable only from an elevated prompt. The module does not copy that file, and it does not open site certificates or central-store passwords.
+
+TLS 1.3 is inventoried on Windows Server 2022 and Windows Server 2025. On Windows Server 2016 and Windows Server 2019 the module records that Schannel does not provide TLS 1.3, unless the protocol key is present.
+
+## Requirements
+
+- Windows Server 2016, Windows Server 2019, Windows Server 2022, or Windows Server 2025
+- Microsoft IIS when the server is a web server. Servers without IIS are still inventoried, and the run records that IIS is not installed.
+- Windows PowerShell 5.1 or PowerShell 7
+- An elevated session for machine certificate stores, BitLocker, HTTP.sys bindings, and `applicationHost.config`
+- `C:\Temp` is created if it does not exist
+
+On a non-Windows host the module still runs. It inventories certificate files, SSH public host keys, and OpenSSL, and it skips the Windows collectors.
+
+## Quick start
+
+From an elevated PowerShell prompt:
+
+```powershell
+cd C:\Tools\BOMbshell
+Import-Module .\BOMbshell\BOMbshell.psd1 -Force
+Invoke-BombshellInventory
+```
+
+Or run the wrapper:
+
+```powershell
+.\Invoke-BOMbshell.ps1
+```
+
+A wider scan:
+
+```powershell
+Invoke-BombshellInventory -IncludeCurrentUser -IncludeServiceStores -PassThru
+Get-BombshellInventory -Findings
+```
+
+Point it at extra certificate folders:
+
+```powershell
+Invoke-BombshellInventory -CertificatePath 'D:\certs','C:\inetpub'
+```
+
+Open the HTML report from the folder printed at the end of the run.
+
+## Install for the current user
+
+```powershell
+$dest = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules\BOMbshell\1.0.0'
+New-Item -ItemType Directory -Force -Path $dest | Out-Null
+Copy-Item -Recurse -Force .\BOMbshell\* $dest
+Import-Module BOMbshell
+Invoke-BombshellInventory
+```
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `Invoke-BombshellInventory` | Collect the local CBOM and write the OBOM folder |
+| `Invoke-OBOM` | Alias for `Invoke-BombshellInventory` |
+| `Get-BombshellInventory` | Read the newest summary, or the findings with `-Findings` |
+
+## Output layout
+
+```
+C:\Temp\APPSRV01-20261219-044700-OBOM\
+  APPSRV01-20261219-044700-OBOM.cbom.json
+  APPSRV01-20261219-044700-OBOM.html
+  APPSRV01-20261219-044700-OBOM-findings.csv
+  APPSRV01-20261219-044700-OBOM-summary.json
+```
+
+## Safety
+
+- The module does not change certificate stores, TLS policy, BitLocker, or services.
+- PKCS#12 files are recorded by path. They are not opened.
+- Private key files are recorded by path and whether the key file is encrypted. The key text is not copied into the BOM.
+- Credential Manager is counted. Targets, user names, and secrets are not exported.
+- Review the OBOM before sharing it. Certificate subjects, host names, and public keys are inventory data.
+
+This project is an independent inventory tool. The collectors, the CBOM document, and this documentation are original to this repository. They do not include third-party guides, specifications, logos, or commercial product materials.
+
+## Lab certificates
+
+```powershell
+.\scripts\New-BombshellLab.ps1
+Invoke-BombshellInventory -CertificatePath C:\Temp\BOMbshell-Lab
+```
+
+The lab script adds short-lived self-signed certificates so a fresh server has identity certificates to inventory. An elevated session writes them to `LocalMachine\My`. Without elevation, the script writes them to `CurrentUser\My`, and the inventory should be run with `-IncludeCurrentUser`. Remove the lab certificates when the demo is finished. On an IIS server, bind HTTPS yourself if you want the lab certificate to appear on a site. The inventory does not change IIS bindings.
+
+## Tests
+
+```powershell
+pwsh -File .\tests\Invoke-Bombshell.Tests.ps1
+```
+
+The test builds disposable certificates, runs an inventory, and checks the CBOM document, findings, and the absence of private key material.
+
+## Author
+
+Brandon Stevens ([btstevens1984az](https://github.com/btstevens1984az))
+
+## License
+
+MIT © 2026 Brandon Stevens
