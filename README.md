@@ -19,10 +19,6 @@ That inventory is the starting point for **post-quantum cryptography** work. Man
 
 BOMbshell collects that CBOM inventory on the local server and writes it as an operations BOM, an OBOM: a point-in-time picture of what is running now.
 
-## Repository tags
-
-`PDQ` · `Post Quantum Cryptography` · `CBOM` · `Cryptographic Bill of Materials` · `Cryptography Bill of Materials`
-
 ## See it run
 
 These captures are from Windows Server 2022 Datacenter with IIS installed. The inventory ran in elevated Windows PowerShell 5.1 and wrote `C:\Temp\WINDOWS-RFG7K17-20261219-022337-OBOM`.
