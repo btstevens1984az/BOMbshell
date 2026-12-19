@@ -6,8 +6,6 @@ I built BOMbshell with the most intelligent AI available to me, as a Robinhood f
 
 I believe in free tools when the job is visibility. An operations team should be able to look into its own environment, or its own domain, at any time and see the cryptography that is actually in use. Waiting on a license, a portal, or a scheduled engagement is the wrong default for a question as basic as what a server is trusting. BOMbshell runs locally. It does not upload the inventory, and it does not ask you to create an account.
 
-This module collects a CBOM inventory for post-quantum cryptography planning. The repository is tagged `PDQ` and `Post Quantum Cryptography` so teams searching either term can find the same inventory.
-
 ## What a CBOM is
 
 A CBOM is a **Cryptographic Bill of Materials**, also called a **Cryptography Bill of Materials**. It is a structured inventory of the cryptographic assets on a system:
