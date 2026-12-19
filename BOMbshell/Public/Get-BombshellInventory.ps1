@@ -8,11 +8,15 @@ function Get-BombshellInventory {
 
     .PARAMETER Findings
         Return findings instead of the summary object.
+
+    .PARAMETER Cbom
+        Return the CBOM document instead of the summary object.
     #>
     [CmdletBinding()]
     param(
         [string]$Path,
-        [switch]$Findings
+        [switch]$Findings,
+        [switch]$Cbom
     )
 
     if ([string]::IsNullOrWhiteSpace($Path)) {
@@ -32,6 +36,11 @@ function Get-BombshellInventory {
     if (Test-Path -LiteralPath $Path -PathType Container) {
         $summary = Get-ChildItem -LiteralPath $Path -Filter '*-summary.json' | Select-Object -First 1
         $csv = Get-ChildItem -LiteralPath $Path -Filter '*-findings.csv' | Select-Object -First 1
+        $cbomFile = Get-ChildItem -LiteralPath $Path -Filter '*.cbom.json' | Select-Object -First 1
+        if ($Cbom) {
+            if (-not $cbomFile) { throw "No CBOM JSON in $Path" }
+            return (Read-BombshellJsonFile -Path $cbomFile.FullName)
+        }
         if ($Findings) {
             if (-not $csv) { throw "No findings CSV in $Path" }
             return @(Import-Csv -LiteralPath $csv.FullName)

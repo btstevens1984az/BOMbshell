@@ -85,6 +85,11 @@ function Initialize-BombshellState {
         HostRef      = 'host/operating-system'
         SchannelRef  = 'library/schannel'
         StartedUtc   = Get-BombshellIsoTime
+        ExpiryWarningDays = 30
+        ExpiryNoticeDays  = 90
+        LongLivedDays     = 398
+        Quiet        = $false
+        Redact       = $false
     }
 }
 
@@ -111,9 +116,19 @@ function Add-BombshellFinding {
         [string]$Title,
         [string]$Detail,
         [string]$Asset = '',
-        [string]$Reference = ''
+        [string]$Reference = '',
+        [string]$Id = ''
     )
+    $seed = ($Category + '|' + $Title + '|' + $Asset).ToUpperInvariant()
+    $hash = Get-BombshellSha256 -Bytes ([System.Text.Encoding]::UTF8.GetBytes($seed))
+    if ([string]::IsNullOrWhiteSpace($Id)) {
+        $Id = ($Category.ToUpperInvariant() -replace '[^A-Z0-9]', '') + '-' + $hash.Substring(0, 10).ToUpperInvariant()
+    }
+    else {
+        $Id = $Id + '-' + $hash.Substring(0, 8).ToUpperInvariant()
+    }
     $script:Bombshell.Findings.Add([ordered]@{
+            id        = $Id
             severity  = $Severity
             category  = $Category
             title     = $Title
@@ -147,10 +162,14 @@ function Add-BombshellProperty {
 
 function Add-BombshellComponent {
     param([Parameter(Mandatory = $true)][System.Collections.IDictionary]$Component)
-    if (-not $Component.Contains('bom-ref') -or [string]::IsNullOrWhiteSpace([string]$Component['bom-ref'])) {
-        throw 'Component is missing bom-ref.'
+    $ref = ''
+    if ($Component.Contains('id')) { $ref = [string]$Component['id'] }
+    elseif ($Component.Contains('bom-ref')) { $ref = [string]$Component['bom-ref'] }
+    if ([string]::IsNullOrWhiteSpace($ref)) {
+        throw 'Component is missing id.'
     }
-    $ref = [string]$Component['bom-ref']
+    $Component['id'] = $ref
+    if ($Component.Contains('bom-ref')) { $Component.Remove('bom-ref') }
     if ($script:Bombshell.Refs.ContainsKey($ref)) {
         return $ref
     }
@@ -319,11 +338,11 @@ function Invoke-BombshellSafe {
     try {
         $count = & $Action
         if ($null -eq $count) { $count = 0 }
-        Add-BombshellCollectorResult -Name $Name -Status 'ok' -Items ([int]$count)
+        Add-BombshellCollectorResult -Name $Name -Status 'collected' -Items ([int]$count)
         return [int]$count
     }
     catch {
-        Add-BombshellCollectorResult -Name $Name -Status 'error' -Items 0 -Detail $_.Exception.Message
+        Add-BombshellCollectorResult -Name $Name -Status 'failed' -Items 0 -Detail $_.Exception.Message
         Write-Warning "BOMbshell collector '$Name' failed: $($_.Exception.Message)"
         return 0
     }

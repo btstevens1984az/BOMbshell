@@ -12,9 +12,13 @@
 [CmdletBinding()]
 param(
     [string]$OutputRoot,
+    [string[]]$ComputerName,
     [switch]$IncludeCurrentUser,
     [switch]$IncludeServiceStores,
-    [string[]]$CertificatePath
+    [string[]]$CertificatePath,
+    [switch]$Quiet,
+    [string]$MinimumSeverity,
+    [switch]$Redact
 )
 
 $module = Join-Path $PSScriptRoot 'BOMbshell\BOMbshell.psd1'
@@ -27,5 +31,11 @@ if ($OutputRoot) { $params['OutputRoot'] = $OutputRoot }
 if ($IncludeCurrentUser) { $params['IncludeCurrentUser'] = $true }
 if ($IncludeServiceStores) { $params['IncludeServiceStores'] = $true }
 if ($CertificatePath) { $params['CertificatePath'] = $CertificatePath }
+if ($ComputerName) { $params['ComputerName'] = $ComputerName }
+if ($Quiet) { $params['Quiet'] = $true }
+if ($MinimumSeverity) { $params['MinimumSeverity'] = $MinimumSeverity }
+if ($Redact) { $params['Redact'] = $true }
 
-Invoke-BombshellInventory @params
+$result = Invoke-BombshellInventory @params
+if ($result -and $result.ExitCode) { exit [int]$result.ExitCode }
+exit 0

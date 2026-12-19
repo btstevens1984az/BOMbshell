@@ -15,5 +15,6 @@ Export-ModuleMember -Function @(
     'Get-BombshellInventory',
     'Import-BombshellFleet',
     'New-BombshellDashboard',
-    'Compare-BombshellReport'
+    'Compare-BombshellReport',
+    'Compare-BombshellInventory'
 ) -Alias @('Invoke-OBOM')

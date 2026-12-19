@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BOMbshell CBOM 1.1",
+  "type": "object",
+  "required": ["format", "version", "inventoryId", "kind", "collectedAt", "producer", "host", "assets", "relationships", "findings"],
+  "properties": {
+    "format": { "const": "CBOM" },
+    "version": { "const": "1.1" },
+    "inventoryId": { "type": "string" },
+    "kind": { "const": "operations-inventory" },
+    "collectedAt": { "type": "string" },
+    "producer": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "const": "BOMbshell" },
+        "version": { "type": "string" },
+        "author": { "type": "string" }
+      }
+    },
+    "host": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "kind"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "kind": { "type": "string" },
+          "algorithm": { "type": "object" },
+          "certificate": { "type": "object" },
+          "protocol": { "type": "object" },
+          "keyMaterial": { "type": "object" },
+          "details": { "type": "object" }
+        }
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["asset"],
+        "properties": {
+          "asset": { "type": "string" },
+          "uses": { "type": "array", "items": { "type": "string" } },
+          "provides": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "severity", "category", "title"],
+        "properties": {
+          "id": { "type": "string" },
+          "severity": { "enum": ["Critical", "High", "Medium", "Low", "Info"] },
+          "category": { "type": "string" },
+          "title": { "type": "string" },
+          "detail": { "type": "string" },
+          "asset": { "type": "string" },
+          "reference": { "type": "string" }
+        }
+      }
+    }
+  }
+}

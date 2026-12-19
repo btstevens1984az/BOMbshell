@@ -54,7 +54,7 @@ function ConvertTo-BombshellCbomAsset {
     param($Item)
 
     $asset = [ordered]@{
-        id   = [string](Get-BombshellMapValue -Map $Item -Name 'bom-ref')
+        id   = [string]$(if (Get-BombshellMapValue -Map $Item -Name 'id') { Get-BombshellMapValue -Map $Item -Name 'id' } else { Get-BombshellMapValue -Map $Item -Name 'bom-ref' })
         name = [string](Get-BombshellMapValue -Map $Item -Name 'name')
     }
 
@@ -222,13 +222,13 @@ function New-BombshellDocument {
     $hostName = Get-BombshellHostName
     return [ordered]@{
         format       = 'CBOM'
-        version      = '1.0'
+        version      = '1.1'
         inventoryId  = [guid]::NewGuid().ToString()
         kind         = 'operations-inventory'
         collectedAt  = (Get-BombshellIsoTime)
         producer     = [ordered]@{
             name    = 'BOMbshell'
-            version = '1.1.0'
+            version = '1.2.0'
             author  = 'Brandon Stevens'
         }
         host         = [ordered]@{
@@ -239,6 +239,98 @@ function New-BombshellDocument {
         findings     = $findings.ToArray()
         notes        = 'Private keys, passwords, recovery keys, and credential secrets are not included.'
     }
+}
+
+function Get-BombshellQuantumReadiness {
+    $classical = 0
+    $postQuantum = 0
+    $certificates = 0
+    foreach ($item in $script:Bombshell.Components) {
+        $kind = ''
+        if ($item.Contains('cryptoProperties')) { $kind = [string]$item.cryptoProperties.assetType }
+        $name = [string]$item['name']
+        if ($kind -eq 'algorithm') {
+            $quantum = $null
+            if ($item.cryptoProperties.algorithmProperties -and $item.cryptoProperties.algorithmProperties.Contains('nistQuantumSecurityLevel')) {
+                $quantum = $item.cryptoProperties.algorithmProperties.nistQuantumSecurityLevel
+            }
+            if ($name -match 'ML-KEM|ML-DSA|SLH-DSA|LMS|XMSS') { $postQuantum++ }
+            elseif ($null -ne $quantum -and [int]$quantum -eq 0 -and $name -match 'RSA|DSA|DH|ECDH|ECDSA|Ed25519|Ed448') { $classical++ }
+        }
+        elseif ($kind -eq 'certificate') {
+            $alg = ''
+            $properties = @()
+            if ($item.Contains('properties') -and $null -ne $item['properties']) {
+                $properties = @($item['properties'] | ForEach-Object { $_ })
+            }
+            foreach ($property in $properties) {
+                if ($null -eq $property -or $property -is [string]) { continue }
+                $propertyName = [string](Get-BombshellMapValue -Map $property -Name 'name')
+                if ($propertyName -eq 'bombshell:publicKeyAlgorithm') { $alg = [string](Get-BombshellMapValue -Map $property -Name 'value') }
+            }
+            if ($alg -match 'RSA|DSA|ECC|ECDSA') { $certificates++ }
+        }
+    }
+    return [ordered]@{
+        classicalPublicKeyAlgorithms = $classical
+        postQuantumAlgorithms        = $postQuantum
+        certificatesOnClassicalKeys  = $certificates
+    }
+}
+
+function Protect-BombshellText {
+    param([string]$Text, [string]$HostName)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $Text }
+    if ($HostName) { $Text = $Text.Replace($HostName, 'redacted-host') }
+    return $Text
+}
+
+function Protect-BombshellInventory {
+    $hostName = Get-BombshellHostName
+    foreach ($finding in $script:Bombshell.Findings) {
+        $finding.title = Protect-BombshellText -Text ([string]$finding.title) -HostName $hostName
+        $finding.detail = Protect-BombshellText -Text ([string]$finding.detail) -HostName $hostName
+        $finding.asset = Protect-BombshellText -Text ([string]$finding.asset) -HostName $hostName
+    }
+    foreach ($item in $script:Bombshell.Components) {
+        if ($item.Contains('name')) { $item['name'] = Protect-BombshellText -Text ([string]$item['name']) -HostName $hostName }
+        if ($item.Contains('cryptoProperties') -and $item.cryptoProperties.Contains('certificateProperties')) {
+            $certificate = $item.cryptoProperties.certificateProperties
+            $certificate.subjectName = 'redacted-subject'
+            $certificate.issuerName = 'redacted-issuer'
+        }
+    }
+}
+
+function Protect-BombshellValue {
+    param($Value, [string]$HostName)
+    if ($null -eq $Value) { return $null }
+    if ($Value -is [string]) {
+        if ($HostName) { return $Value.Replace($HostName, 'redacted-host') }
+        return $Value
+    }
+    if ($Value -is [System.Collections.IDictionary]) {
+        foreach ($key in @($Value.Keys)) {
+            $Value[$key] = Protect-BombshellValue -Value $Value[$key] -HostName $HostName
+        }
+        return $Value
+    }
+    if ($Value -is [System.Collections.IEnumerable]) {
+        $list = New-Object System.Collections.Generic.List[object]
+        foreach ($item in $Value) {
+            $list.Add((Protect-BombshellValue -Value $item -HostName $HostName)) | Out-Null
+        }
+        return , $list.ToArray()
+    }
+    return $Value
+}
+
+function Protect-BombshellDocument {
+    param($Document)
+    $hostName = Get-BombshellHostName
+    $Document = Protect-BombshellValue -Value $Document -HostName $hostName
+    $Document.host.name = 'redacted-host'
+    return $Document
 }
 
 function Get-BombshellSummary {
@@ -267,7 +359,8 @@ function Get-BombshellSummary {
 
     return [ordered]@{
         tool            = 'BOMbshell'
-        version         = '1.1.0'
+        version         = '1.2.0'
+        quantumReadiness = (Get-BombshellQuantumReadiness)
         host            = (Get-BombshellHostName)
         collectedAtUtc  = $script:Bombshell.StartedUtc
         outputFolder    = $Folder
@@ -398,17 +491,25 @@ function Export-BombshellInventory {
         [Parameter(Mandatory = $true)][string]$OutputRoot
     )
 
-    if (-not (Test-Path -LiteralPath $OutputRoot)) {
-        New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
-    }
+    Initialize-BombshellOutputRoot -Path $OutputRoot
+
+    if ($script:Bombshell.Redact) { Protect-BombshellInventory }
 
     $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-    $baseName = '{0}-{1}-OBOM' -f (Get-BombshellHostName), $stamp
+    $hostLabel = Get-BombshellHostName
+    if ($script:Bombshell.Redact) { $hostLabel = 'redacted-host' }
+    $baseName = '{0}-{1}-OBOM' -f $hostLabel, $stamp
     $folder = Join-Path $OutputRoot $baseName
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
 
     $bom = New-BombshellDocument
+    if ($script:Bombshell.Redact) { $bom = Protect-BombshellDocument -Document $bom }
     $summary = Get-BombshellSummary -Folder $folder -BaseName $baseName
+    if ($script:Bombshell.Redact) {
+        $summary = Protect-BombshellValue -Value $summary -HostName (Get-BombshellHostName)
+        $summary.host = 'redacted-host'
+        $summary.outputFolder = 'redacted'
+    }
 
     $jsonPath = Join-Path $folder ($baseName + '.cbom.json')
     $summaryPath = Join-Path $folder ($baseName + '-summary.json')
@@ -422,6 +523,7 @@ function Export-BombshellInventory {
 
     $csv = @($script:Bombshell.Findings | ForEach-Object {
             [pscustomobject]@{
+                Id        = $_.id
                 Severity  = $_.severity
                 Category  = $_.category
                 Title     = $_.title
@@ -431,7 +533,7 @@ function Export-BombshellInventory {
             }
         })
     if ($csv.Count -eq 0) {
-        Set-Content -LiteralPath $csvPath -Value 'Severity,Category,Title,Detail,Asset,Reference' -Encoding UTF8
+        Set-Content -LiteralPath $csvPath -Value 'Id,Severity,Category,Title,Detail,Asset,Reference' -Encoding UTF8
     }
     else {
         if ($PSVersionTable.PSVersion.Major -ge 7) {

@@ -3,6 +3,8 @@
 *.cbom.json
 !samples/*.cbom.json
 
+dist/
+
 # Local secrets and editor noise
 *.pfx
 *.p12

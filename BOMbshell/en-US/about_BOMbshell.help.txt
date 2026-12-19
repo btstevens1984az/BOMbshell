@@ -1,0 +1,26 @@
+TOPIC
+    about_BOMbshell
+
+SHORT DESCRIPTION
+    BOMbshell inventories cryptographic assets on a Windows server and writes a CBOM operations inventory.
+
+LONG DESCRIPTION
+    Invoke-BombshellInventory reads certificates, algorithms, protocols, and related key material.
+    The default output folder is C:\ProgramData\BOMbshell. Use -OutputRoot C:\Temp to write somewhere else.
+
+    Import-BombshellFleet and New-BombshellDashboard combine copied inventory files into one HTML dashboard.
+    Compare-BombshellReport compares two HTML reports.
+    Compare-BombshellInventory compares two CBOM documents.
+
+    The scan is read-only. Private keys, passwords, and recovery keys are not exported.
+
+EXAMPLES
+    Invoke-BombshellInventory
+    Invoke-BombshellInventory -ComputerName SRV01,SRV02 -OutputRoot \\fileserver\BOMbshell
+    Invoke-BombshellInventory -Redact -MinimumSeverity High
+    Compare-BombshellInventory -ReferencePath C:\ProgramData\BOMbshell\old -DifferencePath C:\ProgramData\BOMbshell\new
+
+SEE ALSO
+    Invoke-BombshellInventory
+    New-BombshellDashboard
+    Compare-BombshellInventory

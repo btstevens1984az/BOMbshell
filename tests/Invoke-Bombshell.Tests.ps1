@@ -20,7 +20,8 @@ if ($result.BaseName -notmatch '^.+-\d{8}-\d{6}-OBOM$') { throw "Unexpected fold
 
 $bom = Get-Content -LiteralPath $result.CbomPath -Raw | ConvertFrom-Json
 if ($bom.format -ne 'CBOM') { throw 'format is not CBOM' }
-if ($bom.version -ne '1.0') { throw 'version is not 1.0' }
+if ($bom.version -ne '1.1') { throw 'version is not 1.1' }
+if (-not $bom.assets[0].id) { throw 'Asset id was not exported.' }
 if ($bom.inventoryId -notmatch '^[0-9a-fA-F-]{36}$') { throw 'inventoryId is not a UUID' }
 if ($bom.kind -ne 'operations-inventory') { throw 'kind is not operations-inventory' }
 
@@ -40,9 +41,11 @@ $findings = @(Import-Csv -LiteralPath $result.FindingsPath)
 if (-not ($findings | Where-Object { $_.Title -match '1024' })) { throw 'Expected a finding for the 1024-bit RSA certificate.' }
 if (-not ($findings | Where-Object { $_.Title -match 'SHA-1|sha1' })) { throw 'Expected a SHA-1 finding.' }
 if (-not ($findings | Where-Object { $_.Title -match 'expires within 30 days' })) { throw 'Expected an expiry finding.' }
+if (-not ($findings | Where-Object { $_.Id })) { throw 'Expected a stable finding id.' }
 
 $summary = Get-BombshellInventory -Path $result.Folder
 if ($summary.componentCount -lt 1) { throw 'Summary did not record components.' }
+if (-not $summary.quantumReadiness) { throw 'Summary did not record quantum readiness.' }
 
 $iisConfig = Join-Path $work 'applicationHost.config'
 @'

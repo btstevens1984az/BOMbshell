@@ -189,6 +189,7 @@ function Get-BombshellFleetModel {
     $servers = New-Object System.Collections.Generic.List[object]
     $findings = New-Object System.Collections.Generic.List[object]
     $assets = New-Object System.Collections.Generic.List[object]
+    $relationships = New-Object System.Collections.Generic.List[object]
     $severity = [ordered]@{ Critical = 0; High = 0; Medium = 0; Low = 0; Info = 0 }
 
     foreach ($inventory in @($Inventories)) {
@@ -218,6 +219,7 @@ function Get-BombshellFleetModel {
                     title    = [string]$finding.Title
                     detail   = [string]$finding.Detail
                     asset    = [string]$finding.Asset
+                    id       = [string]$finding.Id
                 }) | Out-Null
         }
 
@@ -232,6 +234,17 @@ function Get-BombshellFleetModel {
                         kind     = $kind
                         name     = [string](Get-BombshellObjectValue -Object $asset -Name 'name')
                         notAfter = $notAfter
+                    }) | Out-Null
+            }
+            foreach ($link in @(Get-BombshellObjectValue -Object $inventory.cbom -Name 'relationships')) {
+                $uses = @(Get-BombshellObjectValue -Object $link -Name 'uses') -join ', '
+                $provides = @(Get-BombshellObjectValue -Object $link -Name 'provides') -join ', '
+                if (-not $uses -and -not $provides) { continue }
+                $relationships.Add([ordered]@{
+                        server   = [string]$inventory.server
+                        asset    = [string](Get-BombshellObjectValue -Object $link -Name 'asset')
+                        uses     = $uses
+                        provides = $provides
                     }) | Out-Null
             }
         }
@@ -254,6 +267,7 @@ function Get-BombshellFleetModel {
         servers  = $servers.ToArray()
         findings = $findings.ToArray()
         assets   = $assets.ToArray()
+        relationships = $relationships.ToArray()
         severity = $severity
     }
 }
@@ -344,6 +358,8 @@ function Write-BombshellDashboardHtml {
   <div class="scroll"><table><thead><tr><th>Server</th><th>Severity</th><th>Category</th><th>Title</th><th>Detail</th><th>Asset</th></tr></thead><tbody id="findings"></tbody></table></div>
   <h2>Assets</h2>
   <div class="scroll"><table><thead><tr><th>Server</th><th>Type</th><th>Name</th><th>Not after</th></tr></thead><tbody id="assets"></tbody></table></div>
+  <h2>Dependencies</h2>
+  <div class="scroll"><table><thead><tr><th>Server</th><th>Asset</th><th>Uses</th><th>Implements</th></tr></thead><tbody id="relationships"></tbody></table></div>
 </main>
 <footer>Scroll each table to review the full result set. Filters apply to the tables below.</footer>
 <script type="application/json" id="bombshell-fleet-data">$payload</script>
@@ -393,6 +409,7 @@ function Write-BombshellDashboardHtml {
       return true;
     });
     const assets = data.assets.filter(matches);
+    const relationships = (data.relationships || []).filter(matches);
     document.getElementById('card-servers').textContent = servers.length;
     document.getElementById('card-assets').textContent = assets.length;
     document.getElementById('card-findings').textContent = findings.length;
@@ -400,9 +417,11 @@ function Write-BombshellDashboardHtml {
     const serverBody = document.getElementById('servers');
     const findingBody = document.getElementById('findings');
     const assetBody = document.getElementById('assets');
+    const relationshipBody = document.getElementById('relationships');
     serverBody.innerHTML = '';
     findingBody.innerHTML = '';
     assetBody.innerHTML = '';
+    relationshipBody.innerHTML = '';
     function empty(body, columns, message) {
       const tr = document.createElement('tr');
       tr.className = 'empty';
@@ -442,6 +461,15 @@ function Write-BombshellDashboardHtml {
       tr.appendChild(cell(row.name));
       tr.appendChild(cell(row.notAfter));
       assetBody.appendChild(tr);
+    });
+    if (relationships.length === 0) empty(relationshipBody, 4, 'No dependencies match the current filters.');
+    relationships.forEach(function (row) {
+      const tr = document.createElement('tr');
+      tr.appendChild(cell(row.server));
+      tr.appendChild(cell(row.asset));
+      tr.appendChild(cell(row.uses));
+      tr.appendChild(cell(row.provides));
+      relationshipBody.appendChild(tr);
     });
   }
   search.addEventListener('input', render);

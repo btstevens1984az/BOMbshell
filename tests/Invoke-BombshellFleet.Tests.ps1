@@ -51,6 +51,9 @@ if ($page -notmatch 'bombshell-fleet-data') { throw 'Dashboard is missing the co
 if ($page -notmatch [regex]::Escape($dashboard.GeneratedAt)) { throw 'Dashboard is missing the generated date and time.' }
 if ($page -notmatch 'id="search"' -or $page -notmatch 'overflow: auto') { throw 'Dashboard is missing filters or scroll regions.' }
 
+$inventorySame = Compare-BombshellInventory -ReferencePath $first.Folder -DifferencePath $first.Folder -OutputPath (Join-Path $dash 'inventory-same.html') -PassThru
+if ($inventorySame.DifferenceCount -ne 0) { throw 'Identical inventories should have no differences.' }
+
 $same = Compare-BombshellReport -ReferencePath $first.ReportPath -DifferencePath $first.ReportPath -OutputPath (Join-Path $dash 'same.html') -PassThru
 if ($same.Added -ne 0 -or $same.Removed -ne 0) { throw 'Identical reports should have no finding differences.' }
 

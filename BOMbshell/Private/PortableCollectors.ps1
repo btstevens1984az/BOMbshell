@@ -1,9 +1,30 @@
 #requires -Version 5.1
 
 function Get-BombshellDefaultOutputRoot {
-    if (Test-BombshellWindows) { return 'C:\Temp' }
+    if (Test-BombshellWindows) { return 'C:\ProgramData\BOMbshell' }
     if ($env:TEMP) { return $env:TEMP }
     return '/tmp'
+}
+
+function Initialize-BombshellOutputRoot {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) {
+        New-Item -ItemType Directory -Path $Path -Force | Out-Null
+    }
+    if ((Test-BombshellWindows) -and ($Path -like 'C:\ProgramData\BOMbshell*')) {
+        try {
+            $acl = Get-Acl -LiteralPath $Path
+            $acl.SetAccessRuleProtection($true, $false)
+            $admin = New-Object System.Security.AccessControl.FileSystemAccessRule('BUILTIN\Administrators', 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
+            $system = New-Object System.Security.AccessControl.FileSystemAccessRule('NT AUTHORITY\SYSTEM', 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
+            $acl.ResetAccessRule($admin)
+            $acl.AddAccessRule($system)
+            Set-Acl -LiteralPath $Path -AclObject $acl
+        }
+        catch {
+            Write-Warning "Could not restrict permissions on $Path. $($_.Exception.Message)"
+        }
+    }
 }
 
 function Get-BombshellHostName {

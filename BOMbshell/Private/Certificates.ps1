@@ -126,7 +126,11 @@ function Get-BombshellCertificateState {
     param($Certificate)
     $now = Get-Date
     if ($now -lt $Certificate.NotBefore) { return 'pre-activation' }
-    if ($now -gt $Certificate.NotAfter) { return 'deactivated' }
+    if ($now -gt $Certificate.NotAfter) { return 'expired' }
+    $days = ($Certificate.NotAfter - $now).TotalDays
+    $notice = 90
+    if ($script:Bombshell -and $script:Bombshell.ExpiryNoticeDays) { $notice = [int]$script:Bombshell.ExpiryNoticeDays }
+    if ($days -le $notice) { return 'expiring' }
     return 'active'
 }
 
@@ -194,7 +198,7 @@ function Add-BombshellCertificate {
             relatedCryptoMaterialProperties = [ordered]@{
                 type          = 'public-key'
                 id            = $thumb
-                state         = $(if ($state -eq 'deactivated') { 'deactivated' } elseif ($state -eq 'pre-activation') { 'pre-activation' } else { 'active' })
+                state         = $(if ($state -eq 'expired' -or $state -eq 'deactivated') { 'deactivated' } elseif ($state -eq 'pre-activation') { 'pre-activation' } else { 'active' })
                 algorithmRef  = $pubAlgRef
                 size          = $keySize
                 format        = 'X.509'
@@ -216,7 +220,7 @@ function Add-BombshellCertificate {
     $privRef = ''
     if ($private.present) {
         $privRef = "private-key/$thumb"
-        $privState = if ($state -eq 'deactivated') { 'deactivated' } elseif ($state -eq 'pre-activation') { 'pre-activation' } else { 'active' }
+        $privState = if ($state -eq 'expired' -or $state -eq 'deactivated') { 'deactivated' } elseif ($state -eq 'pre-activation') { 'pre-activation' } else { 'active' }
         $privComponent = [ordered]@{
             type             = 'cryptographic-asset'
             name             = "$display private key"
@@ -315,14 +319,27 @@ function Add-BombshellCertificate {
     $script:Bombshell.CertSeen[$thumb] = $certComponent
 
     $days = ($Certificate.NotAfter - (Get-Date)).TotalDays
-    if ($state -eq 'deactivated') {
-        Add-BombshellFinding -Severity 'High' -Category 'CertificateLifecycle' -Title "Expired certificate $display" -Detail "NotAfter was $($Certificate.NotAfter.ToString('u')). Expired certificates should be removed or replaced." -Asset $display -Reference $certRef
+    $warningDays = 30
+    $noticeDays = 90
+    $longLivedDays = 398
+    if ($script:Bombshell.ExpiryWarningDays) { $warningDays = [int]$script:Bombshell.ExpiryWarningDays }
+    if ($script:Bombshell.ExpiryNoticeDays) { $noticeDays = [int]$script:Bombshell.ExpiryNoticeDays }
+    if ($script:Bombshell.LongLivedDays) { $longLivedDays = [int]$script:Bombshell.LongLivedDays }
+    if ($state -eq 'expired') {
+        Add-BombshellFinding -Severity 'High' -Category 'CertificateLifecycle' -Title "Expired certificate $display" -Detail "NotAfter was $($Certificate.NotAfter.ToString('u')). Expired certificates should be removed or replaced." -Asset $display -Reference $certRef -Id 'CERT-EXPIRED'
     }
-    elseif ($days -le 30) {
-        Add-BombshellFinding -Severity 'High' -Category 'CertificateLifecycle' -Title "Certificate $display expires within 30 days" -Detail ("Expires {0:u} ({1:N0} days)." -f $Certificate.NotAfter, $days) -Asset $display -Reference $certRef
+    elseif ($days -le $warningDays) {
+        Add-BombshellFinding -Severity 'High' -Category 'CertificateLifecycle' -Title "Certificate $display expires within $warningDays days" -Detail ("Expires {0:u} ({1:N0} days)." -f $Certificate.NotAfter, $days) -Asset $display -Reference $certRef -Id 'CERT-EXPIRING-SOON'
     }
-    elseif ($days -le 90) {
-        Add-BombshellFinding -Severity 'Medium' -Category 'CertificateLifecycle' -Title "Certificate $display expires within 90 days" -Detail ("Expires {0:u} ({1:N0} days)." -f $Certificate.NotAfter, $days) -Asset $display -Reference $certRef
+    elseif ($days -le $noticeDays) {
+        Add-BombshellFinding -Severity 'Medium' -Category 'CertificateLifecycle' -Title "Certificate $display expires within $noticeDays days" -Detail ("Expires {0:u} ({1:N0} days)." -f $Certificate.NotAfter, $days) -Asset $display -Reference $certRef -Id 'CERT-EXPIRING'
+    }
+    $lifetime = ($Certificate.NotAfter - $Certificate.NotBefore).TotalDays
+    if ($lifetime -gt $longLivedDays -and $state -ne 'expired') {
+        Add-BombshellFinding -Severity 'Low' -Category 'CertificateLifecycle' -Title "Long-lived certificate $display" -Detail ("The certificate is valid for {0:N0} days. Long-lived certificates stay in service long after an algorithm or key is retired." -f $lifetime) -Asset $display -Reference $certRef -Id 'CERT-LONG-LIVED'
+    }
+    if ($private.present -and [string]$private.provider -match 'TPM|Platform Crypto|Smart Card') {
+        Add-BombshellProperty -Component $certComponent -Name 'bombshell:hardwareBacked' -Value 'true'
     }
 
     if ($sigName -match 'md5|sha1' -or $sigOid -match '1\.2\.840\.113549\.1\.1\.4|1\.2\.840\.113549\.1\.1\.5|1\.2\.840\.10045\.4\.1') {

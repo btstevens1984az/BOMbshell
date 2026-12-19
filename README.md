@@ -44,7 +44,7 @@ The same module is written for Windows Server 2016, Windows Server 2019, and Win
 | Related configuration | FIPS policy, .NET TLS switches, Kerberos encryption types, HTTP.sys bindings, WinRM listeners, TPM, BitLocker method and protector types, cryptographic providers |
 | Findings | Expired and soon-to-expire certificates, SHA-1 and MD5, RSA under 2048 bits, exportable private keys, legacy protocols, weak cipher suites, SMB1, IIS sites without HTTPS, HTTPS bindings with no certificate, and private key files |
 
-Each run writes a folder under `C:\Temp` named `ServerName-yyyyMMdd-HHmmss-OBOM`:
+Each run writes a folder under `C:\ProgramData\BOMbshell` named `ServerName-yyyyMMdd-HHmmss-OBOM`. Pass `-OutputRoot C:\Temp` to write the same folder under `C:\Temp`:
 
 - `ServerName-yyyyMMdd-HHmmss-OBOM.cbom.json` — the CBOM inventory
 - `ServerName-yyyyMMdd-HHmmss-OBOM.html` — a readable report
@@ -84,7 +84,7 @@ TLS 1.3 is inventoried on Windows Server 2022 and Windows Server 2025. On Window
 - Microsoft IIS when the server is a web server. Servers without IIS are still inventoried, and the run records that IIS is not installed.
 - Windows PowerShell 5.1 or PowerShell 7
 - An elevated session for machine certificate stores, BitLocker, HTTP.sys bindings, and `applicationHost.config`
-- `C:\Temp` is created if it does not exist
+- `C:\ProgramData\BOMbshell` is created if it does not exist. Use `-OutputRoot C:\Temp` to keep the earlier lab folder.
 
 On a non-Windows host the module still runs. It inventories certificate files, SSH public host keys, and OpenSSL, and it skips the Windows collectors.
 
@@ -161,7 +161,7 @@ Remove the lab from an elevated prompt with [`Testing/Uninstall-BombshellIisLab.
 ## Install for the current user
 
 ```powershell
-$dest = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules\BOMbshell\1.1.0'
+$dest = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules\BOMbshell\1.2.0'
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
 Copy-Item -Recurse -Force .\BOMbshell\* $dest
 Import-Module BOMbshell
@@ -178,6 +178,7 @@ Invoke-BombshellInventory
 | `Import-BombshellFleet` | Read copied CBOM, HTML, CSV, and summary files from many servers |
 | `New-BombshellDashboard` | Build the full-server HTML dashboard |
 | `Compare-BombshellReport` | Compare the findings in two HTML reports |
+| `Compare-BombshellInventory` | Compare assets and findings in two CBOM inventories |
 
 ## Full server dashboard
 
@@ -232,15 +233,60 @@ Compare-BombshellReport `
 
 Use the earlier report as the baseline. A finding is the same when the severity, category, title, and asset match. The comparison does not change either source report.
 
+## Enterprise run
+
+The default Windows output folder is `C:\ProgramData\BOMbshell`. The folder is created for Administrators and SYSTEM when the session can set that permission.
+
+```powershell
+Invoke-BombshellInventory -MinimumSeverity High -PassThru
+Invoke-BombshellInventory -SkipFileScan -Quiet
+Invoke-BombshellInventory -Redact -OutputRoot C:\Temp\Bombshell-Share
+Invoke-BombshellInventory -ExpiryWarningDays 14 -ExpiryNoticeDays 45
+```
+
+`-MinimumSeverity High` sets exit code 1 when a High or Critical finding is present. Exit code 2 means a collector failed. Exit code 0 means the run finished without those conditions. `Invoke-BOMbshell.ps1` returns the same exit code to a scheduled task or a PDQ package.
+
+`-Redact` replaces the host name and certificate subject and issuer before the files are written. Use it before a report leaves the server team.
+
+Remote servers need this module installed and PowerShell remoting enabled:
+
+```powershell
+Invoke-BombshellInventory -ComputerName SRV01,SRV02 -OutputRoot C:\ProgramData\BOMbshell -PassThru
+```
+
+The remote run writes on the target, then BOMbshell copies the OBOM folder back to `-OutputRoot`. Pass `-Credential` when the current account cannot open the remote session. This release inventories remote servers one at a time.
+
+Compare two CBOM folders when the finding text is not enough:
+
+```powershell
+Compare-BombshellInventory -ReferencePath C:\ProgramData\BOMbshell\SERVER01-20261219-010000-OBOM -DifferencePath C:\ProgramData\BOMbshell\SERVER01-20261219-020000-OBOM
+```
+
+The summary file includes `quantumReadiness`: classical public-key algorithms, post-quantum algorithms, and certificates that use classical public keys. Certificate findings use a stable id. The published document schema is [`docs/schema/cbom-1.1.schema.json`](docs/schema/cbom-1.1.schema.json). Collector sources and permissions are listed in [`docs/collectors.md`](docs/collectors.md).
+
+A scheduled task can run the wrapper every night:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -File C:\Tools\BOMbshell\Invoke-BOMbshell.ps1 -MinimumSeverity High -Quiet'
+$trigger = New-ScheduledTaskTrigger -Daily -At 2am
+Register-ScheduledTask -TaskName 'BOMbshell inventory' -Action $action -Trigger $trigger -RunLevel Highest
+```
+
+For PDQ Deploy, copy the module to the target and run `Invoke-BOMbshell.ps1 -OutputRoot C:\ProgramData\BOMbshell -Quiet`. Collect the OBOM folders afterward and build the dashboard.
+
+Build a versioned zip with `.\scripts\New-BombshellRelease.ps1`. Sign the module only with your own code-signing certificate. The steps are in [`docs/signing.md`](docs/signing.md).
+
 ## Output layout
 
 ```
-C:\Temp\APPSRV01-20261219-044700-OBOM\
+C:\ProgramData\BOMbshell\APPSRV01-20261219-044700-OBOM\
   APPSRV01-20261219-044700-OBOM.cbom.json
   APPSRV01-20261219-044700-OBOM.html
   APPSRV01-20261219-044700-OBOM-findings.csv
   APPSRV01-20261219-044700-OBOM-summary.json
 ```
+
+A redacted sample inventory is in [`samples/`](samples/).
 
 ## Safety
 
