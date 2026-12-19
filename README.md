@@ -2,9 +2,9 @@
 
 **A free CBOM inventory module for Windows server teams.**
 
-I built BOMbshell with the most intelligent AI available to me, as a Robinhood for IT enterprises. The point is the same one that changed consumer finance: a capable team should be able to take a serious idea, put it to work, and see the result without a specialist standing between them and their own systems. Server teams should be able to create that kind of working concept for themselves.
+I built BOMbshell with the most intelligent AI available to me (Gemini Neon/Grok 4.7/GPT-6.2 SOL/Claude Fable 5.2). Hi, I'm Brandon. I make powerful IT tools accessible to every team, not just the ones with enterprise budgets. The point is the same one that changed consumer finance: a capable team should be able to take a serious idea, put it to work, and see the result without a specialist standing between them and their own systems. Server teams should be able to create that kind of working concept for themselves.
 
-I believe in free tools when the job is visibility. An operations team should be able to look into its own environment, or its own domain, at any time and see the cryptography that is actually in use. Waiting on a license, a portal, or a scheduled engagement is the wrong default for a question as basic as what a server is trusting. BOMbshell runs locally. It does not upload the inventory, and it does not ask you to create an account.
+I believe in free tools when the job is visibility. I've also worked for IT security firms in the US and know the IT Security Engineers use mostly freeware and scripts when performing security tasks. An operations team should be able to look into its own environment, or its own domain, at any time and see the cryptography that is actually in use. Waiting on a license, a portal, or a scheduled engagement is the wrong default for a question as basic as what a server is trusting. BOMbshell runs locally. It does not upload the inventory, and it does not ask you to create an account.
 
 ## What a CBOM is
 
@@ -25,15 +25,15 @@ These captures are from Windows Server 2022 Datacenter with IIS installed. The i
 
 ![Finished BOMbshell inventory in Windows PowerShell](docs/media/screenshot-powershell-inventory.jpg)
 
-[Four-second clip of the finished PowerShell inventory](docs/media/clip1-inventory.mp4)
+(docs/media/clip1-inventory.mp4)
 
 ![OBOM folder with the CBOM, report, findings, and summary](docs/media/screenshot-obom-folder.jpg)
 
-[Four-second clip of the OBOM folder](docs/media/clip2-obom-folder.mp4)
+(docs/media/clip2-obom-folder.mp4)
 
 ![HTML report showing the IIS finding for the Default Web Site](docs/media/screenshot-html-report.jpg)
 
-[Four-second clip of the HTML report](docs/media/clip3-html-report.mp4)
+(docs/media/clip3-html-report.mp4)
 
 The same module is written for Windows Server 2016, Windows Server 2019, and Windows Server 2025. Those three releases were not available for a live run here. The collectors use Windows PowerShell 5.1 and read IIS from `applicationHost.config`, which is the same configuration file on all four releases. An elevated prompt is required to read that file.
 
@@ -186,4 +186,4 @@ Brandon Stevens ([btstevens1984az](https://github.com/btstevens1984az))
 
 ## License
 
-MIT © 2026 Brandon Stevens
+MIT © 2026 Brandon Stevens (Your IT Robinhood Hero)
