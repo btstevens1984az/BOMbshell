@@ -11,6 +11,7 @@ LONG DESCRIPTION
     Import-BombshellFleet and New-BombshellDashboard combine copied inventory files into one HTML dashboard.
     Compare-BombshellReport compares two HTML reports.
     Compare-BombshellInventory compares two CBOM documents.
+    Export-BombshellWorkbook imports a local directory into an Excel workbook organized by file extension.
 
     The scan is read-only. Private keys, passwords, and recovery keys are not exported.
 
@@ -19,8 +20,10 @@ EXAMPLES
     Invoke-BombshellInventory -ComputerName SRV01,SRV02 -OutputRoot \\fileserver\BOMbshell
     Invoke-BombshellInventory -Redact -MinimumSeverity High
     Compare-BombshellInventory -ReferencePath C:\ProgramData\BOMbshell\old -DifferencePath C:\ProgramData\BOMbshell\new
+    Export-BombshellWorkbook -Path C:\Temp\BOMbshell-Collection
 
 SEE ALSO
     Invoke-BombshellInventory
     New-BombshellDashboard
     Compare-BombshellInventory
+    Export-BombshellWorkbook

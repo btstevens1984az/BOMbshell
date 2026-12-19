@@ -161,7 +161,7 @@ Remove the lab from an elevated prompt with [`Testing/Uninstall-BombshellIisLab.
 ## Install for the current user
 
 ```powershell
-$dest = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules\BOMbshell\1.2.0'
+$dest = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules\BOMbshell\1.3.0'
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
 Copy-Item -Recurse -Force .\BOMbshell\* $dest
 Import-Module BOMbshell
@@ -179,6 +179,7 @@ Invoke-BombshellInventory
 | `New-BombshellDashboard` | Build the full-server HTML dashboard |
 | `Compare-BombshellReport` | Compare the findings in two HTML reports |
 | `Compare-BombshellInventory` | Compare assets and findings in two CBOM inventories |
+| `Export-BombshellWorkbook` | Import a local directory of inventory files into an Excel workbook |
 
 ## Full server dashboard
 
@@ -232,6 +233,29 @@ Compare-BombshellReport `
 ![Comparison of two BOMbshell HTML reports](docs/media/screenshot-report-compare.jpg)
 
 Use the earlier report as the baseline. A finding is the same when the severity, category, title, and asset match. The comparison does not change either source report.
+
+## Excel workbook
+
+`Export-BombshellWorkbook` reads one local directory, including its subfolders, and writes an Excel workbook. Excel does not need to be installed. Put the copied CBOM JSON, summary JSON, findings CSV, and HTML reports in that directory, then run:
+
+```powershell
+Export-BombshellWorkbook -Path C:\Temp\BOMbshell-Collection
+```
+
+The workbook is named `BOMbshell-Workbook-yyyyMMdd-HHmmss.xlsx` and is written in the same directory. To choose the file name:
+
+```powershell
+Export-BombshellWorkbook -Path C:\Temp\BOMbshell-Collection -OutputPath C:\Temp\BOMbshell-Servers.xlsx -PassThru
+```
+
+The first sheet, **Files by extension**, lists every file and sorts it by extension. The other sheets hold the imported data:
+
+- **JSON summary** from `*-summary.json`
+- **JSON CBOM assets** from `*.cbom.json`
+- **CSV findings** from `*-findings.csv`
+- **HTML reports** from `*-OBOM.html`
+
+The first column on every sheet is **Server**. BOMbshell takes that name from the file name `ServerName-yyyyMMdd-HHmmss-OBOM`. If a file does not use that name, the workbook uses the host recorded inside the file. Header rows are color coded, data rows alternate, and finding severities use their own colors. Each sheet has a filter and a frozen header so a long server list stays readable. A workbook written back into the same directory is left out of the next import.
 
 ## Enterprise run
 
@@ -312,9 +336,10 @@ The lab script adds short-lived self-signed certificates so a fresh server has i
 ```powershell
 pwsh -File .\tests\Invoke-Bombshell.Tests.ps1
 pwsh -File .\tests\Invoke-BombshellFleet.Tests.ps1
+pwsh -File .\tests\Export-BombshellWorkbook.Tests.ps1
 ```
 
-The first test builds disposable certificates, runs an inventory, and checks the CBOM document, findings, and the absence of private key material. The fleet test copies inventory files into the four collection folders, builds the dashboard, and compares two HTML reports.
+The first test builds disposable certificates, runs an inventory, and checks the CBOM document, findings, and the absence of private key material. The fleet test copies inventory files into the four collection folders, builds the dashboard, and compares two HTML reports. The workbook test imports that collection into an Excel workbook and checks the sheets, the Server column, and the severity colors.
 
 ## Author
 

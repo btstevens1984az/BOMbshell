@@ -228,7 +228,7 @@ function New-BombshellDocument {
         collectedAt  = (Get-BombshellIsoTime)
         producer     = [ordered]@{
             name    = 'BOMbshell'
-            version = '1.2.0'
+            version = '1.3.0'
             author  = 'Brandon Stevens'
         }
         host         = [ordered]@{
@@ -359,7 +359,7 @@ function Get-BombshellSummary {
 
     return [ordered]@{
         tool            = 'BOMbshell'
-        version         = '1.2.0'
+        version         = '1.3.0'
         quantumReadiness = (Get-BombshellQuantumReadiness)
         host            = (Get-BombshellHostName)
         collectedAtUtc  = $script:Bombshell.StartedUtc

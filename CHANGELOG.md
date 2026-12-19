@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+
+- `Export-BombshellWorkbook` imports a local directory of inventory files into a color-coded Excel workbook organized by file extension, with Server as the first column.
+
 ## 1.2.0
 
 - Default Windows output is `C:\ProgramData\BOMbshell`.
