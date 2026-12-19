@@ -228,7 +228,7 @@ function New-BombshellDocument {
         collectedAt  = (Get-BombshellIsoTime)
         producer     = [ordered]@{
             name    = 'BOMbshell'
-            version = '1.0.0'
+            version = '1.1.0'
             author  = 'Brandon Stevens'
         }
         host         = [ordered]@{
@@ -267,7 +267,7 @@ function Get-BombshellSummary {
 
     return [ordered]@{
         tool            = 'BOMbshell'
-        version         = '1.0.0'
+        version         = '1.1.0'
         host            = (Get-BombshellHostName)
         collectedAtUtc  = $script:Bombshell.StartedUtc
         outputFolder    = $Folder
@@ -315,6 +315,22 @@ function Write-BombshellHtmlReport {
     foreach ($collector in $script:Bombshell.Collectors) {
         [void]$collectorRows.Append('<tr><td>' + (ConvertTo-BombshellHtml $collector.name) + '</td><td>' + (ConvertTo-BombshellHtml $collector.status) + '</td><td>' + (ConvertTo-BombshellHtml ([string]$collector.items)) + '</td><td>' + (ConvertTo-BombshellHtml $collector.detail) + '</td></tr>')
     }
+
+    $findingData = New-Object System.Collections.Generic.List[object]
+    foreach ($finding in $script:Bombshell.Findings) {
+        $findingData.Add([ordered]@{
+                severity = [string]$finding.severity
+                category = [string]$finding.category
+                title    = [string]$finding.title
+                detail   = [string]$finding.detail
+                asset    = [string]$finding.asset
+            }) | Out-Null
+    }
+    $reportData = ConvertTo-BombshellEmbeddedJson -InputObject ([ordered]@{
+            host        = [string]$Summary.host
+            collectedAt = [string]$Summary.collectedAtUtc
+            findings    = $findingData.ToArray()
+        })
 
     $html = @"
 <!DOCTYPE html>
@@ -370,6 +386,7 @@ function Write-BombshellHtmlReport {
   </table>
   <p>Private keys, passwords, BitLocker recovery keys, and credential secrets are not written to this report.</p>
 </main>
+<script type="application/json" id="bombshell-report-data">$reportData</script>
 </body>
 </html>
 "@

@@ -161,7 +161,7 @@ Remove the lab from an elevated prompt with [`Testing/Uninstall-BombshellIisLab.
 ## Install for the current user
 
 ```powershell
-$dest = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules\BOMbshell\1.0.0'
+$dest = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'WindowsPowerShell\Modules\BOMbshell\1.1.0'
 New-Item -ItemType Directory -Force -Path $dest | Out-Null
 Copy-Item -Recurse -Force .\BOMbshell\* $dest
 Import-Module BOMbshell
@@ -175,6 +175,62 @@ Invoke-BombshellInventory
 | `Invoke-BombshellInventory` | Collect the local CBOM and write the OBOM folder |
 | `Invoke-OBOM` | Alias for `Invoke-BombshellInventory` |
 | `Get-BombshellInventory` | Read the newest summary, or the findings with `-Findings` |
+| `Import-BombshellFleet` | Read copied CBOM, HTML, CSV, and summary files from many servers |
+| `New-BombshellDashboard` | Build the full-server HTML dashboard |
+| `Compare-BombshellReport` | Compare the findings in two HTML reports |
+
+## Full server dashboard
+
+After each server writes its OBOM folder, copy the four files into these collection folders. Keep the original file names. BOMbshell matches a server by the shared base name `ServerName-yyyyMMdd-HHmmss-OBOM`.
+
+```
+C:\Temp\CBOM JSON\ServerName-yyyyMMdd-HHmmss-OBOM.cbom.json
+C:\Temp\HTML\ServerName-yyyyMMdd-HHmmss-OBOM.html
+C:\Temp\CSV\ServerName-yyyyMMdd-HHmmss-OBOM-findings.csv
+C:\Temp\Summary JSON\ServerName-yyyyMMdd-HHmmss-OBOM-summary.json
+```
+
+From an elevated PowerShell prompt:
+
+```powershell
+Import-Module .\BOMbshell\BOMbshell.psd1 -Force
+Import-BombshellFleet
+New-BombshellDashboard
+```
+
+`Import-BombshellFleet` reads every matching file in those four folders and returns one record per inventory. `New-BombshellDashboard` collects that data and writes a new HTML file under `C:\Temp` named `BOMbshell-Servers-yyyyMMdd-HHmmss.html`. The page shows the date and time it was generated.
+
+The dashboard is a single HTML file. Open it in a browser. The cards count servers, assets, findings, and high or critical findings. Use the search box and the server, severity, and category filters to narrow the tables. Each table keeps its header in place and scrolls when the result set is longer than the window.
+
+These pictures are from a local lab collection. One BOMbshell inventory was copied into the four folders under four server names, then `New-BombshellDashboard` built the page. The generated time on the page is the local date and time of the machine that wrote the file.
+
+![Full server dashboard with summary cards and filters](docs/media/screenshot-servers-dashboard.jpg)
+
+![Findings table on the full server dashboard](docs/media/screenshot-servers-findings.jpg)
+
+![Asset table on the full server dashboard](docs/media/screenshot-servers-assets.jpg)
+
+![Dashboard filtered to one server and high findings](docs/media/screenshot-servers-filtered.jpg)
+
+To write the dashboard somewhere else:
+
+```powershell
+New-BombshellDashboard -OutputRoot C:\Temp\Bombshell -PassThru
+```
+
+## Compare two HTML reports
+
+`Compare-BombshellReport` reads two BOMbshell HTML reports and lists findings that were added or removed. It writes `BOMbshell-Compare-yyyyMMdd-HHmmss.html` beside the second report and prints the same differences in the PowerShell window.
+
+```powershell
+Compare-BombshellReport `
+  -ReferencePath C:\Temp\HTML\SERVER01-20261219-010000-OBOM.html `
+  -DifferencePath C:\Temp\HTML\SERVER01-20261219-020000-OBOM.html
+```
+
+![Comparison of two BOMbshell HTML reports](docs/media/screenshot-report-compare.jpg)
+
+Use the earlier report as the baseline. A finding is the same when the severity, category, title, and asset match. The comparison does not change either source report.
 
 ## Output layout
 
@@ -209,9 +265,10 @@ The lab script adds short-lived self-signed certificates so a fresh server has i
 
 ```powershell
 pwsh -File .\tests\Invoke-Bombshell.Tests.ps1
+pwsh -File .\tests\Invoke-BombshellFleet.Tests.ps1
 ```
 
-The test builds disposable certificates, runs an inventory, and checks the CBOM document, findings, and the absence of private key material.
+The first test builds disposable certificates, runs an inventory, and checks the CBOM document, findings, and the absence of private key material. The fleet test copies inventory files into the four collection folders, builds the dashboard, and compares two HTML reports.
 
 ## Author
 

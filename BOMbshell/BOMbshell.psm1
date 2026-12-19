@@ -10,4 +10,10 @@ foreach ($file in $public) {
     . $file.FullName
 }
 
-Export-ModuleMember -Function @('Invoke-BombshellInventory', 'Get-BombshellInventory') -Alias @('Invoke-OBOM')
+Export-ModuleMember -Function @(
+    'Invoke-BombshellInventory',
+    'Get-BombshellInventory',
+    'Import-BombshellFleet',
+    'New-BombshellDashboard',
+    'Compare-BombshellReport'
+) -Alias @('Invoke-OBOM')
