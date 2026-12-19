@@ -152,6 +152,12 @@ The module creates `C:\Temp\Bombshell` if it does not exist and writes a new `Se
 
 That row is a High IIS finding. It says the `BOMbshell Hi` binding `*:443:hi.local` has no certificate hash and is not using the central certificate store. Open the HTML report in the new OBOM folder to see the Hi site findings with the rest of the inventory.
 
+Remove the lab from an elevated prompt with [`Testing/Uninstall-BombshellIisLab.ps1`](Testing/Uninstall-BombshellIisLab.ps1). It deletes the Hi site, the lab certificate, the `hi.local` hosts entry, and the IIS features the lab enabled.
+
+```powershell
+.\Testing\Uninstall-BombshellIisLab.ps1
+```
+
 ## Install for the current user
 
 ```powershell
