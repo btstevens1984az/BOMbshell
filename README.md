@@ -25,15 +25,9 @@ These captures are from Windows Server 2022 Datacenter with IIS installed. The i
 
 ![Finished BOMbshell inventory in Windows PowerShell](docs/media/screenshot-powershell-inventory.jpg)
 
-(docs/media/clip1-inventory.mp4)
-
 ![OBOM folder with the CBOM, report, findings, and summary](docs/media/screenshot-obom-folder.jpg)
 
-(docs/media/clip2-obom-folder.mp4)
-
 ![HTML report showing the IIS finding for the Default Web Site](docs/media/screenshot-html-report.jpg)
-
-(docs/media/clip3-html-report.mp4)
 
 The same module is written for Windows Server 2016, Windows Server 2019, and Windows Server 2025. Those three releases were not available for a live run here. The collectors use Windows PowerShell 5.1 and read IIS from `applicationHost.config`, which is the same configuration file on all four releases. An elevated prompt is required to read that file.
 
